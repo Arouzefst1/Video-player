@@ -76,6 +76,9 @@ interface PlaylistItem {
   thumbnail?: string;
 }
 
+/** Downloads survive a page reload — the transfers themselves live in the backend. */
+const STORAGE_DOWNLOADS = 'prevplayer_downloads_v1';
+
 interface DlItem {
   id: string;        // download id (Rust control key)
   libId: string;     // stable library id (for hand-off / resume)
@@ -186,9 +189,26 @@ function App() {
   // App-level PARALLEL download manager. Every received file downloads at once and
   // is tracked here so a persistent panel can show it anywhere (home/library/player)
   // and it survives navigating away. Each item has its own speed sampler.
-  const [downloads, setDownloads] = useState<DlItem[]>([]);
+  // Restored from storage so the panel survives a page reload — a stray Ctrl+R used
+  // to wipe every transfer from view while it carried on in the backend. Anything
+  // that was mid-flight comes back as PAUSED: if its Rust task is still running, the
+  // next progress event flips it back to downloading by itself; if the app was
+  // actually restarted, the item is one click from resuming (the backend picks up
+  // from the partial file over HTTP Range).
+  const [downloads, setDownloads] = useState<DlItem[]>(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_DOWNLOADS);
+      if (!raw) return [];
+      const saved = JSON.parse(raw) as DlItem[];
+      if (!Array.isArray(saved)) return [];
+      return saved.map(d => (d.status === 'downloading' ? { ...d, status: 'paused' as const, speed: 0 } : d));
+    } catch { return []; }
+  });
   const downloadsRef = useRef<DlItem[]>([]);
   useEffect(() => { downloadsRef.current = downloads; }, [downloads]);
+  useEffect(() => {
+    try { localStorage.setItem(STORAGE_DOWNLOADS, JSON.stringify(downloads)); } catch {}
+  }, [downloads]);
   const dlSpeedRef = useRef<Map<string, { t: number; b: number }>>(new Map());
   // Folder-share groups awaiting an "import as folder?" prompt once all parts finish.
   const dlGroupsRef = useRef<Map<string, { name: string; libIds: string[]; total: number }>>(new Map());
@@ -766,15 +786,69 @@ function App() {
     setDownloads(prev => [...newItems, ...prev]);
   }, [videoLibrary, showToast]);
 
-  // "Watch now": stream the first item immediately, download ALL in parallel. When
+  /** Point the player at a set of remote URLs. Nothing is written to disk. */
+  const playStreams = useCallback((items: { url: string; name: string; size?: number }[]) => {
+    setPlaylist(items.map(it => ({ id: genId(), src: it.url, path: it.url, name: it.name })));
+    setCurrentIndex(0); setShowLibrary(false); setShouldAutoPlay(true);
+  }, []);
+
+  // "Watch online": stream it, that's all. Keeping a copy is a separate, explicit
+  // choice — the download button in the player's control bar, which doesn't
+  // interrupt what's playing.
+  const watchOnline = useCallback((items: { url: string; name: string; size?: number }[]) => {
+    if (items.length === 0) return;
+    playStreams(items);
+  }, [playStreams]);
+
+  // "Download": stream the first item immediately, download ALL in parallel. When
   // the watched item's download finishes we swap it to the local file at the same
   // second (same libId → the resume-progress restore seeks back).
   const watchAndDownload = useCallback(async (items: { url: string; name: string; size?: number }[], dir: string, group?: { id: string; name: string }) => {
     if (items.length === 0) return;
-    setPlaylist(items.map(it => ({ id: genId(), src: it.url, path: it.url, name: it.name })));
-    setCurrentIndex(0); setShowLibrary(false); setShouldAutoPlay(true);
+    playStreams(items);
     await startDownloads(items, dir, group);
-  }, [startDownloads]);
+  }, [playStreams, startDownloads]);
+
+  /** Where downloads go: the folder from Settings, or ask (defaulting to Downloads). */
+  const resolveDownloadDir = useCallback(async (): Promise<string | null> => {
+    const custom = settingsRef.current.downloadPath;
+    if (custom && custom.trim()) return custom;
+    const { shareDownloadDir } = await import('./share');
+    const def = await shareDownloadDir();
+    try {
+      const { open } = await import('@tauri-apps/plugin-dialog');
+      const picked = await open({ directory: true, multiple: false, title: 'Save video to…', defaultPath: def });
+      if (picked === null) return null; // cancelled
+      return typeof picked === 'string' ? picked : def;
+    } catch {
+      return def;
+    }
+  }, []);
+
+  /** Keep the video that's streaming right now: asks where, then downloads in the
+   *  background. Playback is untouched — it swaps to the local file when it lands. */
+  const downloadCurrentStream = useCallback(async () => {
+    const cur = playlistRef.current[currentIndexRef.current];
+    if (!cur || !/^https?:/i.test(cur.path)) return;
+    const dir = await resolveDownloadDir();
+    if (!dir) return;
+    await startDownloads([{ url: cur.path, name: cur.name }], dir);
+  }, [resolveDownloadDir, startDownloads]);
+
+  /** Play a download from the panel — the finished file, or its stream while it runs. */
+  const playDownload = useCallback(async (d: DlItem) => {
+    const { convertFileSrc } = await import('@tauri-apps/api/core');
+    const item: PlaylistItem = d.status === 'done'
+      ? { id: d.libId, src: convertFileSrc(d.dest), path: d.dest, name: d.name }
+      // Still transferring: the partial file isn't playable, but the source is —
+      // and streaming it keeps the hand-off (matched on the URL) intact.
+      : { id: d.libId, src: d.url, path: d.url, name: d.name };
+    setPlaylist([item]);
+    setCurrentIndex(0);
+    currentIndexRef.current = 0;
+    setShowLibrary(false);
+    setShouldAutoPlay(true);
+  }, []);
 
   // Single global listener drives EVERY parallel download: live bytes + speed, and
   // on completion → library import, folder-group prompt, and stream→local hand-off.
@@ -1308,6 +1382,14 @@ function App() {
               onSaveQueue={queueIsUntouchedFolder ? undefined : saveQueueAsFolder}
               queueSaved={queueSaved}
               inputSuspended={showLibrary || showSettings}
+              // Offered only for a video that's streaming and isn't already being
+              // saved — "Watch online" doesn't keep a copy, this is how you keep one.
+              onDownloadCurrent={(() => {
+                const cur = playlist[currentIndex];
+                if (!cur || !/^https?:/i.test(cur.path)) return undefined;
+                if (downloads.some(d => d.url === cur.path && d.status !== 'error')) return undefined;
+                return downloadCurrentStream;
+              })()}
               onEnded={settings.autoplayNext ? playNext : undefined}
               onChangeVideo={openLibrary}
               onFileSelect={handleOpenFilesViaDialog}
@@ -1555,8 +1637,8 @@ function App() {
         shareTarget={shareTarget}
         folderTarget={folderTarget}
         initialLink={shareInitialLink}
+        onWatchOnline={watchOnline}
         onWatchAndDownload={watchAndDownload}
-        onDownload={startDownloads}
         hasInLibrary={hasInLibrary}
         onOpenByName={openByName}
       />
@@ -1568,6 +1650,8 @@ function App() {
         onResume={resumeDownload}
         onCancel={cancelDownload}
         onDismiss={dismissDownload}
+        onPlay={playDownload}
+        currentPath={playlist[currentIndex]?.path ?? null}
       />
 
       {/* Settings modal */}

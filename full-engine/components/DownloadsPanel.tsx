@@ -20,6 +20,10 @@ interface Props {
   onResume: (id: string) => void;
   onCancel: (id: string) => void;
   onDismiss: (id: string) => void;
+  /** Open this download in the player (finished file, or its stream while it runs). */
+  onPlay?: (d: DlItem) => void;
+  /** What the player currently has open — that row hides its play button. */
+  currentPath?: string | null;
 }
 
 const fmtSize = (b: number) => {
@@ -34,7 +38,9 @@ const fmtEta = (s: number) => {
   return m > 0 ? `${m}m ${sec}s left` : `${sec}s left`;
 };
 
-const DownloadsPanel: React.FC<Props> = ({ downloads, onPause, onResume, onCancel, onDismiss }) => {
+const DownloadsPanel: React.FC<Props> = ({
+  downloads, onPause, onResume, onCancel, onDismiss, onPlay, currentPath,
+}) => {
   const [open, setOpen] = useState(true);
   if (downloads.length === 0) return null;
 
@@ -56,12 +62,27 @@ const DownloadsPanel: React.FC<Props> = ({ downloads, onPause, onResume, onCance
           {downloads.map(d => {
             const pct = d.total ? Math.min(100, Math.round((d.bytes / d.total) * 100)) : 0;
             const eta = d.status === 'downloading' && d.speed > 0 && d.total ? fmtEta((d.total - d.bytes) / d.speed) : '';
+            // Hidden while this very video is what the player has open — there's
+            // nothing to go back to. Shown the moment you leave it (home, library,
+            // another video), so a download you walked away from is one click away.
+            const isOpenInPlayer = !!currentPath && (currentPath === d.dest || currentPath === d.url);
+            const canPlay = !!onPlay && !isOpenInPlayer && d.status !== 'error';
             return (
               <div key={d.id} className="px-3.5 py-2.5 border-b border-neutral-800/60 last:border-0">
                 <div className="flex items-center gap-2">
                   <div className="min-w-0 flex-1">
                     <div className="text-xs text-white truncate">{d.name}</div>
                   </div>
+                  {canPlay && (
+                    <button
+                      onClick={() => onPlay!(d)}
+                      title={d.status === 'done' ? 'Play' : 'Play while it downloads'}
+                      className="flex items-center gap-1 shrink-0 rounded-md bg-white/10 hover:bg-white/20 text-white text-[10px] font-medium px-1.5 py-1 transition-colors active:scale-95"
+                    >
+                      <Play size={12} fill="currentColor" strokeWidth={0} />
+                      Play
+                    </button>
+                  )}
                   {d.status === 'done' ? (
                     <>
                       <Check size={15} className="text-green-400 shrink-0" />

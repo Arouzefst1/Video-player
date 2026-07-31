@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Play, Pause, Volume2, VolumeX, Maximize, Minimize, Settings, Captions, MoreVertical } from 'lucide-react';
+import { Play, Pause, Volume2, VolumeX, Maximize, Minimize, Settings, Captions, MoreVertical, Download as DownloadIcon } from 'lucide-react';
 import { formatTime } from '../utils';
 import { useSettings } from '../settings';
 import SpeedPanel from './SpeedPanel';
@@ -42,6 +42,8 @@ interface PlayerControlsProps {
   // Queue
   onToggleQueue?: () => void;
   showQueue?: boolean;
+  /** Save the streaming video to disk. Absent unless it's a stream worth keeping. */
+  onDownload?: () => void;
 }
 
 const PlayerControls: React.FC<PlayerControlsProps> = ({
@@ -77,6 +79,7 @@ const PlayerControls: React.FC<PlayerControlsProps> = ({
   hasPrev,
   onToggleQueue,
   showQueue,
+  onDownload,
 }) => {
   const [showSettings, setShowSettings] = useState(false);
   const settingsRef = useRef<HTMLDivElement>(null);
@@ -300,6 +303,17 @@ const PlayerControls: React.FC<PlayerControlsProps> = ({
                 title="Subtitles/CC (c)"
             >
                 <Captions size={18} className="sm:w-6 sm:h-6" />
+            </button>
+          )}
+
+          {/* Save this stream — only offered while watching one that isn't kept yet. */}
+          {onDownload && (
+            <button
+              onClick={onDownload}
+              className="text-white/70 hover:text-white transition-colors p-1 active:scale-95"
+              title="Download this video"
+            >
+              <DownloadIcon size={18} className="sm:w-6 sm:h-6" />
             </button>
           )}
 
