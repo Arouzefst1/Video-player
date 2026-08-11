@@ -123,12 +123,6 @@ interface VideoPlayerProps {
    * or skip the video behind it.
    */
   inputSuspended?: boolean;
-  /**
-   * Save the video that's streaming right now. Only passed when there IS something
-   * to save — a remote source that isn't already downloading — so its presence is
-   * what decides whether the control bar shows a download button.
-   */
-  onDownloadCurrent?: () => void;
 }
 
 // ============================================================
@@ -316,7 +310,6 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
   onSaveQueue,
   queueSaved,
   inputSuspended,
-  onDownloadCurrent,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   // `videoRef` now points at an mpv-backed adapter instead of a <video> element.
@@ -1703,7 +1696,6 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
         hasPrev={hasPrev}
         onToggleQueue={playlistInfo && playlistInfo.length > 1 ? () => setShowQueue(q => !q) : undefined}
         showQueue={showQueue}
-        onDownload={onDownloadCurrent}
       />
       )}
 

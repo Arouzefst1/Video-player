@@ -28,10 +28,10 @@ interface ShareModalProps {
   folderTarget?: { files: { path: string; name: string }[]; name: string } | null;
   /** When opened via a prevplayer:// deep-link — jump straight to receive + resolve. */
   initialLink?: string | null;
-  /** Watch online: stream it, nothing saved to disk. */
-  onWatchOnline: (items: { url: string; name: string; size?: number }[]) => void;
-  /** Save + watch: start playing right away while the files download in the background. */
+  /** Watch now (streams) + download all in parallel in the background (app manager). */
   onWatchAndDownload: (items: { url: string; name: string; size?: number }[], dir: string, group?: { id: string; name: string }) => void;
+  /** Download all in parallel (app manager, persistent panel). */
+  onDownload: (items: { url: string; name: string; size?: number }[], dir: string, group?: { id: string; name: string }) => void;
   /** True if a video with this file name is already in the library. */
   hasInLibrary: (name: string) => boolean;
   /** Open an already-owned library video by file name. */
@@ -51,7 +51,7 @@ const fmtEta = (s: number) => {
 };
 
 const ShareModal: React.FC<ShareModalProps> = ({
-  open, onClose, shareTarget, folderTarget, initialLink, onWatchOnline, onWatchAndDownload, hasInLibrary, onOpenByName,
+  open, onClose, shareTarget, folderTarget, initialLink, onWatchAndDownload, onDownload, hasInLibrary, onOpenByName,
 }) => {
   const [mode, setMode] = useState<Mode>('menu');
   const [busy, setBusy] = useState(false);
@@ -204,18 +204,18 @@ const ShareModal: React.FC<ShareModalProps> = ({
   const itemsOf = (r: ResolvedShare) => r.items.map(i => ({ url: i.url, name: i.name, size: i.size }));
   const groupOf = (r: ResolvedShare) => (r.kind === 'folder' ? { id: 'grp-' + Math.random().toString(36).slice(2), name: r.name } : undefined);
 
-  // Watch online: stream it and nothing else — no folder prompt, nothing written to
-  // disk. If they decide to keep it, the download button in the player's control bar
-  // starts the transfer without interrupting playback.
-  const doWatch = () => {
+  // Watch now: stream immediately AND start ALL downloads in parallel (uses the
+  // download folder from Settings if set, else the default Downloads/PREV Player).
+  const doWatch = async () => {
     if (!resolved) return;
-    onWatchOnline(itemsOf(resolved));
+    const custom = settingsStore.get().downloadPath;
+    const dir = custom && custom.trim() ? custom : await shareDownloadDir();
+    onWatchAndDownload(itemsOf(resolved), dir, groupOf(resolved));
     onClose();
   };
 
-  // Download: pick where to save, start the transfers, and begin playing immediately —
-  // the download carries on in the background (progress lives in the Downloads panel),
-  // and the stream is swapped for the local file the moment it lands.
+  // Download: pick where, then hand ALL files to the app's parallel download manager
+  // (progress lives in the persistent Downloads panel, not this dialog).
   const doDownload = async () => {
     if (!resolved) return;
     setError('');
@@ -234,7 +234,7 @@ const ShareModal: React.FC<ShareModalProps> = ({
         dir = typeof picked === 'string' ? picked : def;
       } catch { dir = await shareDownloadDir(); }
     }
-    onWatchAndDownload(itemsOf(resolved), dir, groupOf(resolved));
+    onDownload(itemsOf(resolved), dir, groupOf(resolved));
     onClose();
   };
 
@@ -466,7 +466,7 @@ const ShareModal: React.FC<ShareModalProps> = ({
 
                   <div className="flex gap-2 pt-1">
                     <button onClick={doWatch} className="flex-1 py-2.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-sm font-medium text-white flex items-center justify-center gap-2">
-                      <Play size={16} /> Watch online
+                      <Play size={16} /> Watch now
                     </button>
                     <button onClick={doDownload} className="flex-1 py-2.5 rounded-lg bg-gradient-to-r from-red-600 to-purple-600 hover:from-red-500 hover:to-purple-500 text-sm font-bold text-white flex items-center justify-center gap-2">
                       {allOwned ? <Play size={16} /> : <Download size={16} />}
@@ -474,11 +474,9 @@ const ShareModal: React.FC<ShareModalProps> = ({
                     </button>
                   </div>
                   <p className="text-[11px] text-neutral-500 text-center">
-                    {allOwned
-                      ? 'Already saved — opens straight from your library.'
-                      : resolved.items.length > 1
-                        ? 'Watch online streams them without saving anything · Download asks where to keep them, plays the first right away and finishes in the background.'
-                        : 'Watch online streams it without saving anything (you can still save it later from the player) · Download asks where to keep it and starts playing while it finishes in the background.'}
+                    {resolved.items.length > 1
+                      ? 'Watch streams now while all files download in parallel · Download saves them (progress shows in the Downloads panel).'
+                      : 'Watch streams instantly (and downloads in the background) · Download saves it where you choose.'}
                   </p>
                 </>
               )}

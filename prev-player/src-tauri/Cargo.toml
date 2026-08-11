@@ -1,0 +1,48 @@
+[package]
+name = "prev-player"
+version = "1.5.0"
+edition = "2021"
+
+[lib]
+name = "prev_player_lib"
+crate-type = ["lib", "cdylib", "staticlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["protocol-asset"] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri-plugin-mpv = "0.5.2"
+
+# Transfers: chunked sharing / streaming / downloading. Everything that moves
+# bytes between devices lives behind this one façade — see ../engine.
+prev-engine = { path = "../engine/crates/prev-engine" }
+prev-core = { path = "../engine/crates/prev-core" }
+
+# GitHub Release assets as a share backend + the REST passthrough that avoids
+# WebView CORS. Uploads stay here; downloads go through the engine.
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"] }
+tokio = { version = "1", features = ["fs"] }
+tokio-util = { version = "0.7", features = ["io"] }
+tauri-plugin-deep-link = "2"
+
+# Auto-updater: checks the signed `latest.json` manifest, downloads + installs
+# the new build, then `tauri-plugin-process` is used to relaunch the app.
+[target."cfg(not(any(target_os = \"android\", target_os = \"ios\")))".dependencies]
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+# NOTE: deliberately NOT panic = "abort". tauri-plugin-mpv can panic on a worker
+# thread; aborting would take the whole app down (the player just "closed").
+# Unwinding keeps the app alive so a bad mpv call degrades instead of crashing.
+strip = true

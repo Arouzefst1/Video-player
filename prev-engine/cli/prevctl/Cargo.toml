@@ -1,0 +1,21 @@
+[package]
+name = "prevctl"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Drive the PrevPlayer transfer engine from a terminal — share, resolve, download, stream, and self-test."
+
+[[bin]]
+name = "prevctl"
+path = "src/main.rs"
+
+[dependencies]
+prev-core.workspace = true
+prev-download.workspace = true
+prev-engine.workspace = true
+prev-share.workspace = true
+prev-stream.workspace = true
+prev-transport.workspace = true
+clap.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
