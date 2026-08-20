@@ -95,3 +95,45 @@ npm run build
 | Drag-and-drop | @dnd-kit/sortable |
 | Local storage | IndexedDB (metadata only) + localStorage |
 | Icons | Lucide React |
+
+---
+
+## License
+
+**[MIT](LICENSE)** — free and open source, with no strings attached beyond one.
+
+You are free to:
+
+- **Use** it for anything, personal or commercial
+- **Modify** it however you like
+- **Sell** it, charge for it, or build a paid product on top of it
+- **Redistribute** it, rebrand it, fork it, bundle it
+- **Sublicense** it under different terms in your own project
+- Do all of this **without asking permission and without paying anything**
+
+The only condition: **keep the copyright notice.** Include the [LICENSE](LICENSE) file
+(or its text) with any substantial portion of the code you redistribute. That's the
+whole deal — credit, nothing more.
+
+This applies to **every version ever released**, including all past releases, not just
+the current one.
+
+### Crediting
+
+Anything along these lines is enough:
+
+```
+Based on PREV Player — https://github.com/Arouzefst1/Prev-Player
+Copyright (c) 2026 Arouzefst1 — MIT License
+```
+
+### One thing to know if you redistribute the installer
+
+The app's own code is MIT with no restrictions. The **installer** additionally bundles
+`mpv.exe`, which is GPL-licensed and belongs to the mpv project. PREV Player runs mpv as
+a separate process, so its copyleft does **not** apply to this code — but if you
+redistribute the installer, keep [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) with
+it and point recipients at mpv's source. Ship without the bundled mpv and MIT is the
+only license in play.
+
+See **[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)** for the full breakdown.
