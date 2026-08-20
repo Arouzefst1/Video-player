@@ -127,13 +127,18 @@ Based on PREV Player — https://github.com/Arouzefst1/Prev-Player
 Copyright (c) 2026 Arouzefst1 — MIT License
 ```
 
+### No warranty
+
+The software is provided **"as is"**, with no warranty and no liability for any damage
+or data loss. You use it, and ship it, at your own risk.
+
 ### One thing to know if you redistribute the installer
 
 The app's own code is MIT with no restrictions. The **installer** additionally bundles
 `mpv.exe`, which is GPL-licensed and belongs to the mpv project. PREV Player runs mpv as
 a separate process, so its copyleft does **not** apply to this code — but if you
-redistribute the installer, keep [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) with
-it and point recipients at mpv's source. Ship without the bundled mpv and MIT is the
-only license in play.
+redistribute the installer, keep [LICENSE.md](LICENSE.md) with it and point recipients at
+mpv's source. Ship without the bundled mpv and MIT is the only license in play.
 
-See **[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)** for the full breakdown.
+📄 **[LICENSE.md](LICENSE.md)** — license type, warranty warning, and the full mpv /
+third-party notice in one place.

@@ -119,9 +119,14 @@ This covers **every release**, past and present.
 The engine crates under `engine/` are MIT too — the workspace has declared
 `license = "MIT"` since it was written.
 
+No warranty — the software is provided **"as is"**, with no liability for damage or data
+loss.
+
 **Redistributing the installer:** the bundled `mpv.exe` is GPL and is not ours to
 relicense. The app talks to it over IPC as a separate process, so the copyleft stops at
-that binary and never reaches this code. Keep
-[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) alongside anything you ship that
-includes it — or ship without it and let mpv come from `PATH`, in which case MIT is the
-only license involved.
+that binary and never reaches this code. Keep [LICENSE.md](LICENSE.md) alongside anything
+you ship that includes it — or ship without it and let mpv come from `PATH`, in which
+case MIT is the only license involved.
+
+📄 **[LICENSE.md](LICENSE.md)** — license type, warranty warning, and the full mpv /
+third-party notice in one place.
